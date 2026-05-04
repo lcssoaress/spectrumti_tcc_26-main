@@ -1,19 +1,29 @@
+/* Ajustes de layout para a tela de exploração */
+.main-content {
+    padding-top: 30px;
+}
+
 .search-container {
     display: flex;
     gap: 15px;
-    margin-bottom: 30px;
-    flex-wrap: wrap;
+    margin-bottom: 40px;
+    width: 100%;
 }
 
 #input-busca {
     flex: 1;
-    min-width: 250px;
     padding: 12px 20px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid #00bfff;
     background: #1e293b;
     color: white;
     font-size: 16px;
+    transition: 0.3s;
+}
+
+#input-busca:focus {
+    outline: none;
+    box-shadow: 0 0 8px rgba(0, 191, 255, 0.4);
 }
 
 #select-categoria {
@@ -21,11 +31,28 @@
     border-radius: 8px;
     background: #1e293b;
     color: white;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid #00bfff;
     cursor: pointer;
+    font-size: 14px;
 }
 
-#input-busca:focus, #select-categoria:focus {
-    outline: none;
-    border-color: #00bfff;
+/* Garante que o grid respire bem no fundo da página */
+#grid-todas-trilhas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+    margin-top: 20px;
+}
+
+/* Estilo extra para os cards já que estão sem container */
+.card-trilha {
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.card-info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-top: 8px;
+    color: #aaa;
 }

@@ -2,17 +2,16 @@
 ob_start();
 session_start();
 
-// SIMULA LOGIN (REMOVER DEPOIS)
-$_SESSION['user_id'] = 1;
-$_SESSION['nivel'] = 0;
-
-// require_once 'check_session.php';
+// SIMULA LOGIN (REMOVER EM PRODUÇÃO)
+if (!isset($_SESSION['user_id'])) {
+    $_SESSION['user_id'] = 1;
+    $_SESSION['nivel'] = 0;
+}
 
 ob_clean();
-
 header('Content-Type: application/json; charset=utf-8');
 
-// Conexão
+// Configurações de Conexão
 $host = "localhost";
 $user = "root";
 $password = "";
@@ -21,7 +20,6 @@ $database = "spectrum";
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT); 
 
 try {
-
     if (!isset($_SESSION['user_id'])) {
         echo json_encode(['success' => false, 'error' => 'Sessão inválida']);
         exit;
@@ -33,10 +31,9 @@ try {
     $action = $_GET['action'] ?? '';
     $user_id = $_SESSION['user_id'];
 
-    // 🔥 FUNÇÃO NOVA (AULAS + DURAÇÃO)
+    // FUNÇÃO AUXILIAR: AULAS + DURAÇÃO (Apenas Cursos Ativos)
     function adicionarInfoCursos($lista, $conn) {
         foreach ($lista as &$item) {
-
             $stmt = $conn->prepare("
                 SELECT 
                     COUNT(*) as total_aulas,
@@ -55,86 +52,64 @@ try {
         return $lista;
     }
 
+    // FUNÇÃO AUXILIAR: MARCAR FAVORITOS
+    function marcarFavoritos($lista, $conn, $user_id) {
+        foreach ($lista as &$item) {
+            $stmt = $conn->prepare("
+                SELECT 1 
+                FROM meusinteresses 
+                WHERE id_user = ? AND id_trilha = ?
+                LIMIT 1
+            ");
+            $stmt->bind_param("ii", $user_id, $item['id_trilha']);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $item['favorito'] = $result->num_rows > 0 ? 1 : 0;
+        }
+        return $lista;
+    }
+
     switch ($action) {
 
         case 'dashboard':
-
-            // MINHAS TRILHAS
-            $sql = "
-                SELECT t.*, i.nome as nome_tag, p.status as progresso_status
-                FROM trilha t
-                JOIN progresso_trilha p ON p.id_trilha = t.id_trilha
-                LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
-                WHERE p.id_user = ?
-                AND p.status = 1
-                AND t.status = 1
-            ";
+            // MINHAS TRILHAS (Ativas e em progresso)
+            $sql = "SELECT t.*, i.nome as nome_tag, p.status as progresso_status
+                    FROM trilha t
+                    JOIN progresso_trilha p ON p.id_trilha = t.id_trilha
+                    LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
+                    WHERE p.id_user = ? AND p.status = 1 AND t.status = 1";
             $stmt = $conn->prepare($sql);
             $stmt->bind_param("i", $user_id);
             $stmt->execute();
             $em_andamento = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-            // RECOMENDADOS
-            $sql = "
-                SELECT t.*, i.nome as nome_tag, p.status as progresso_status
-                FROM trilha t
-                LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
-                LEFT JOIN progresso_trilha p 
-                    ON p.id_trilha = t.id_trilha AND p.id_user = ?
-                WHERE t.id_trilha NOT IN (
-                    SELECT id_trilha 
-                    FROM progresso_trilha 
-                    WHERE id_user = ?
-                )
-                AND t.status = 1
-                LIMIT 5
-            ";
+            // RECOMENDADOS (Ativos e não matriculados)
+            $sql = "SELECT t.*, i.nome as nome_tag, 0 as progresso_status
+                    FROM trilha t
+                    LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
+                    WHERE t.id_trilha NOT IN (SELECT id_trilha FROM progresso_trilha WHERE id_user = ?)
+                    AND t.status = 1 LIMIT 5";
             $stmt = $conn->prepare($sql);
-            $stmt->bind_param("ii", $user_id, $user_id);
+            $stmt->bind_param("i", $user_id);
             $stmt->execute();
             $recomendados = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-            // INTERESSES
-            $sql = "
-                SELECT t.*, i.nome as nome_tag, p.status as progresso_status
-                FROM trilha t
-                JOIN meusinteresses mi ON mi.id_trilha = t.id_trilha
-                LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
-                LEFT JOIN progresso_trilha p 
-                    ON p.id_trilha = t.id_trilha AND p.id_user = ?
-                WHERE mi.id_user = ?
-                AND t.status = 1
-            ";
+            // INTERESSES (Favoritados e Ativos)
+            $sql = "SELECT t.*, i.nome as nome_tag, p.status as progresso_status
+                    FROM trilha t
+                    JOIN meusinteresses mi ON mi.id_trilha = t.id_trilha
+                    LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
+                    LEFT JOIN progresso_trilha p ON p.id_trilha = t.id_trilha AND p.id_user = ?
+                    WHERE mi.id_user = ? AND t.status = 1";
             $stmt = $conn->prepare($sql);
             $stmt->bind_param("ii", $user_id, $user_id);
             $stmt->execute();
             $interesses = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-            // FAVORITOS
-            function marcarFavoritos($lista, $conn, $user_id) {
-                foreach ($lista as &$item) {
-                    $stmt = $conn->prepare("
-                        SELECT 1 
-                        FROM meusinteresses 
-                        WHERE id_user = ? AND id_trilha = ?
-                        LIMIT 1
-                    ");
-                    $stmt->bind_param("ii", $user_id, $item['id_trilha']);
-                    $stmt->execute();
-                    $result = $stmt->get_result();
-                    $item['favorito'] = $result->num_rows > 0 ? 1 : 0;
-                }
-                return $lista;
-            }
-
-            $em_andamento = marcarFavoritos($em_andamento, $conn, $user_id);
-            $recomendados = marcarFavoritos($recomendados, $conn, $user_id);
-            $interesses = marcarFavoritos($interesses, $conn, $user_id);
-
-            // 🔥 ADICIONA AULAS E DURAÇÃO
-            $em_andamento = adicionarInfoCursos($em_andamento, $conn);
-            $recomendados = adicionarInfoCursos($recomendados, $conn);
-            $interesses = adicionarInfoCursos($interesses, $conn);
+            // Processar metadados
+            $em_andamento = adicionarInfoCursos(marcarFavoritos($em_andamento, $conn, $user_id), $conn);
+            $recomendados = adicionarInfoCursos(marcarFavoritos($recomendados, $conn, $user_id), $conn);
+            $interesses = adicionarInfoCursos(marcarFavoritos($interesses, $conn, $user_id), $conn);
 
             echo json_encode([
                 'success' => true,
@@ -144,59 +119,53 @@ try {
             ]);
         break;
 
+        case 'listar_todas': // 🔥 NOVA TELA: Apenas Ativos
+            $sql = "SELECT t.*, i.nome as nome_tag, p.status as progresso_status
+                    FROM trilha t
+                    LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
+                    LEFT JOIN progresso_trilha p ON p.id_trilha = t.id_trilha AND p.id_user = ?
+                    WHERE t.status = 1 
+                    ORDER BY t.nome ASC";
+            $stmt = $conn->prepare($sql);
+            $stmt->bind_param("i", $user_id);
+            $stmt->execute();
+            $todas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
+            $todas = adicionarInfoCursos(marcarFavoritos($todas, $conn, $user_id), $conn);
+            echo json_encode($todas); // Retorna array puro conforme esperado pelo JS
+        break;
+
+        case 'listar_tags': // 🔥 Popula o select de filtro
+            $result = $conn->query("SELECT id_interesse, nome FROM tag_interesse ORDER BY nome ASC");
+            echo json_encode($result->fetch_all(MYSQLI_ASSOC));
+        break;
+
         case 'toggle_favorito':
-
             $id_trilha = $_POST['id_trilha'] ?? 0;
-
-            $stmt = $conn->prepare("
-                SELECT id_trilha 
-                FROM meusinteresses 
-                WHERE id_user = ? AND id_trilha = ?
-                LIMIT 1
-            ");
+            $stmt = $conn->prepare("SELECT 1 FROM meusinteresses WHERE id_user = ? AND id_trilha = ? LIMIT 1");
             $stmt->bind_param("ii", $user_id, $id_trilha);
             $stmt->execute();
             $result = $stmt->get_result();
 
             if ($result->num_rows > 0) {
-
-                $stmt = $conn->prepare("
-                    DELETE FROM meusinteresses 
-                    WHERE id_user = ? AND id_trilha = ?
-                ");
+                $stmt = $conn->prepare("DELETE FROM meusinteresses WHERE id_user = ? AND id_trilha = ?");
                 $stmt->bind_param("ii", $user_id, $id_trilha);
                 $stmt->execute();
-
                 echo json_encode(['success' => true, 'favorito' => 0]);
-
             } else {
-
-                $stmt = $conn->prepare("
-                    INSERT INTO meusinteresses (id_user, id_trilha) 
-                    VALUES (?, ?)
-                ");
+                $stmt = $conn->prepare("INSERT INTO meusinteresses (id_user, id_trilha) VALUES (?, ?)");
                 $stmt->bind_param("ii", $user_id, $id_trilha);
                 $stmt->execute();
-
                 echo json_encode(['success' => true, 'favorito' => 1]);
             }
-
         break;
 
-        case 'list':
-
-            $sql = "
-                SELECT t.*, i.nome as nome_tag
-                FROM trilha t
-                LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse
-                WHERE t.status = 1
-            ";
+        case 'list': // Administrativo (apenas ativos para simplicidade)
+            $sql = "SELECT t.*, i.nome as nome_tag FROM trilha t 
+                    LEFT JOIN tag_interesse i ON t.id_tag_interesse = i.id_interesse 
+                    WHERE t.status = 1";
             $result = $conn->query($sql);
-
-            echo json_encode([
-                'success' => true,
-                'dados' => $result->fetch_all(MYSQLI_ASSOC)
-            ]);
+            echo json_encode(['success' => true, 'dados' => $result->fetch_all(MYSQLI_ASSOC)]);
         break;
     }
 
