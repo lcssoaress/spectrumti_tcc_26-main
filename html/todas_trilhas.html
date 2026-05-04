@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpectrumTI - Todas as Trilhas</title>
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link rel="stylesheet" href="../css/todas_trilhas.css"> <!-- CSS específico para busca -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-left">
+            <div class="logo-container">
+                <img src="../Imagens/logo.png" alt="Logo" class="logo">
+                <span class="school-name">SpectrumTI</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="trilha_cursos.html">Minha página</a>
+                <a href="#">Meus Certificados</a> 
+            </nav>
+        </div>
+
+        <div class="user-profile">
+            <div id="user-icon" class="user-icon">👤</div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <section class="filter-section">
+            <h2 class="section-title">Explorar Trilhas</h2>
+            
+            <div class="search-container">
+                <input type="text" id="input-busca" placeholder="O que você quer aprender hoje?">
+                
+                <select id="select-categoria">
+                    <option value="todos">Todas as Categorias</option>
+                    <!-- As tags virão do banco de dados -->
+                </select>
+            </div>
+        </section>
+
+        <section class="course-section">
+            <div class="cards-grid" id="grid-todas-trilhas">
+                <!-- Trilhas renderizadas via JS -->
+            </div>
+        </section>
+    </main>
+
+    <script src="../js/todas_trilhas.js"></script>
+</body>
+</html>
